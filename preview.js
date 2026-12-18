@@ -38,7 +38,7 @@
       if (!resolve) return
       replies.delete(message.requestId)
       var source = message.dataURL
-      resolve(typeof source === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(source) ? source : null)
+      resolve(typeof source === 'string' && /^data:image\/(?:png|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(source) ? source : null)
     })
 
     function fetchImage(url) {
