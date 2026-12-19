@@ -163,6 +163,29 @@ await check('artifact-dynamic-images-and-network-alternatives', async () => {
   return directRequests === 0 ? 'ok (dynamic image proxied and alternate network loads blocked)' : 'bad direct requests=' + directRequests
 })
 
+const blinkingGIF = 'data:image/gif;base64,R0lGODlhAgACAPAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQAFAAAACwAAAAAAgACAAACAoRRACH5BAAUAAAALAAAAAACAAIAgP///wAAAAIChFEAOw=='
+const frameTimeoutMs = 3000
+for (const kind of ['artifact', 'html']) {
+  await check(`${kind}-plays-gif`, async () => {
+    const markup = '<img width="40" height="40" src="https://images.example/animation">'
+    await page.evaluate(({run, gif}) => {
+      window.imageReplyData = gif
+      return window.embed('allow-scripts', run)
+    }, {run: {type: 'tinfoil-sandbox-run', kind, instanceId: kind, [kind === 'html' ? 'code' : 'html']: markup}, gif: blinkingGIF})
+    await waitFor(() => window.received.some((m) => m.type === 'tinfoil-sandbox-image-request'))
+    const image = nested().locator('img[src^="data:"]')
+    await image.waitFor({timeout: frameTimeoutMs})
+    await image.evaluate((img) => img.decode())
+    if (await image.getAttribute('src') !== blinkingGIF) return 'bad GIF source'
+    const first = await image.screenshot()
+    const deadline = Date.now() + frameTimeoutMs
+    while (Date.now() < deadline) {
+      if (!first.equals(await image.screenshot())) return 'ok (GIF changes frames)'
+    }
+    return 'bad (GIF stayed on one frame)'
+  })
+}
+
 await check('ready-echoes-nonce-and-repeats', async () => {
   // Attach the listener late: the runner must keep announcing until a run arrives.
   await page.evaluate(() => { document.querySelector('iframe')?.remove(); window.received = []
